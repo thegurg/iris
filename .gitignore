@@ -1,0 +1,6 @@
+/dist/
+*.db
+*.db-shm
+*.db-wal
+*.ppdb
+server.log

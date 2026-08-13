@@ -1,0 +1,726 @@
+<!DOCTYPE html>
+<html lang="ru" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Iris</title>
+<style>
+*,*::before,*::after{margin:0;padding:0;box-sizing:border-box}
+:root{
+  --bg:#0d1117;--surface:#161b22;--card:#21262d;--card-hover:#282e38;
+  --border:#30363d;--text:#e6edf3;--text-dim:#8b949e;
+  --primary:#58a6ff;--primary-hover:#79b8ff;--primary-bg:rgba(88,166,255,.12);
+  --danger:#f85149;--danger-bg:rgba(248,81,73,.12);
+  --success:#3fb950;--warning:#d29922;
+  --input-bg:#0d1117;--input-border:#30363d;--input-focus:#58a6ff;
+}
+[data-theme="light"]{
+  --bg:#f6f8fa;--surface:#ffffff;--card:#ffffff;--card-hover:#f3f4f6;
+  --border:#d0d7de;--text:#1f2328;--text-dim:#656d76;
+  --primary:#0969da;--primary-hover:#0550ae;--primary-bg:rgba(9,105,218,.08);
+  --danger:#cf222e;--danger-bg:rgba(207,34,46,.08);
+  --success:#1a7f37;--warning:#9a6700;
+  --input-bg:#f6f8fa;--input-border:#d0d7de;--input-focus:#0969da;
+}
+html{font-size:14px}
+body{font-family:system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--text);min-height:100vh;display:flex;flex-direction:column}
+
+.header{display:flex;align-items:center;justify-content:space-between;padding:12px 24px;background:var(--surface);border-bottom:1px solid var(--border)}
+.header h1{font-size:1.4rem;font-weight:700;letter-spacing:-.02em}
+.header-btns{display:flex;gap:8px}
+.icon-btn{width:36px;height:36px;border:1px solid var(--border);border-radius:8px;background:var(--card);color:var(--text);cursor:pointer;font-size:1.1rem;display:flex;align-items:center;justify-content:center;transition:background .15s}
+.icon-btn:hover{background:var(--card-hover)}
+
+.tabs{display:flex;gap:0;padding:0 24px;background:var(--surface);border-bottom:1px solid var(--border)}
+.tab{padding:12px 20px;border:none;background:none;color:var(--text-dim);font-size:.95rem;cursor:pointer;border-bottom:2px solid transparent;transition:color .15s,border-color .15s}
+.tab:hover{color:var(--text)}
+.tab.active{color:var(--primary);border-bottom-color:var(--primary)}
+
+.main{flex:1;padding:24px;overflow-y:auto}
+.tab-content{display:none}
+.tab-content.active{display:block}
+
+.tables-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px}
+
+.card{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:20px;display:flex;flex-direction:column;gap:14px;transition:border-color .3s,box-shadow .3s}
+.card.overtime{border-color:var(--danger);box-shadow:0 0 0 1px var(--danger),0 0 20px rgba(248,81,73,.08);animation:pulse 2s ease-in-out infinite}
+@keyframes pulse{0%,100%{box-shadow:0 0 0 1px var(--danger),0 0 20px rgba(248,81,73,.08)}50%{box-shadow:0 0 0 1px var(--danger),0 0 30px rgba(248,81,73,.18)}}
+
+.card-header{display:flex;align-items:center;justify-content:space-between}
+.card-header h3{font-size:1.1rem;font-weight:600}
+
+.badge{font-size:.75rem;padding:3px 10px;border-radius:20px;font-weight:600}
+.badge-free{background:rgba(63,185,80,.15);color:var(--success)}
+.badge-active{background:var(--primary-bg);color:var(--primary)}
+.badge-overtime{background:var(--danger-bg);color:var(--danger)}
+
+.card-setup{display:flex;flex-direction:column;gap:12px}
+.input{width:100%;padding:10px 14px;border:1px solid var(--input-border);border-radius:8px;background:var(--input-bg);color:var(--text);font-size:.95rem;outline:none;transition:border-color .15s}
+.input:focus{border-color:var(--input-focus)}
+
+.toggle-group{display:flex;gap:0;border:1px solid var(--input-border);border-radius:8px;overflow:hidden}
+.toggle-btn{flex:1;padding:8px 12px;border:none;background:var(--input-bg);color:var(--text-dim);cursor:pointer;font-size:.85rem;transition:all .15s}
+.toggle-btn.active{background:var(--primary);color:#fff}
+.toggle-btn:not(.active):hover{background:var(--card-hover)}
+
+.time-row{display:flex;gap:6px;flex-wrap:wrap}
+.time-btn{padding:6px 14px;border:1px solid var(--input-border);border-radius:6px;background:var(--input-bg);color:var(--text-dim);cursor:pointer;font-size:.85rem;transition:all .15s}
+.time-btn:hover{border-color:var(--primary);color:var(--primary)}
+.time-btn.selected{background:var(--primary);border-color:var(--primary);color:#fff}
+.time-custom{width:72px;padding:5px 8px;text-align:center;font-size:.85rem}
+.hidden{display:none!important}
+
+.btn{width:100%;padding:10px;border:none;border-radius:8px;font-size:.95rem;font-weight:600;cursor:pointer;transition:background .15s,transform .1s}
+.btn:active{transform:scale(.98)}
+.btn-primary{background:var(--primary);color:#fff}.btn-primary:hover{background:var(--primary-hover)}
+.btn-danger{background:var(--danger);color:#fff}.btn-danger:hover{background:#da3633}
+.btn-outline{background:transparent;border:1px solid var(--border);color:var(--text)}.btn-outline:hover{background:var(--card-hover)}
+.btn-sm{width:auto;padding:8px 16px;font-size:.85rem}
+
+.card-active{display:flex;flex-direction:column;align-items:center;gap:8px;padding:8px 0}
+.player-name-lg{font-size:1.1rem;font-weight:600;color:var(--text)}
+.timer-lg{font-size:2.8rem;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:.02em;color:var(--text)}
+.cost-lg{font-size:1.6rem;font-weight:600;color:var(--primary)}
+.cost-breakdown{font-size:.8rem;color:var(--text-dim)}
+.overtime-label{font-size:.85rem;font-weight:700;color:var(--danger);padding:4px 12px;border-radius:6px;background:var(--danger-bg)}
+
+.filters{display:flex;gap:12px;align-items:center;margin-bottom:16px;flex-wrap:wrap}
+.filters .input{width:auto;min-width:160px}
+.hist-table{width:100%;border-collapse:collapse}
+.hist-table th,.hist-table td{padding:10px 14px;text-align:left;border-bottom:1px solid var(--border)}
+.hist-table th{color:var(--text-dim);font-size:.8rem;text-transform:uppercase;letter-spacing:.04em;font-weight:600}
+.hist-table tr:hover td{background:var(--card)}
+.hist-footer{margin-top:16px;text-align:right;font-size:1.1rem;font-weight:600;color:var(--primary)}
+.empty-msg{text-align:center;padding:40px;color:var(--text-dim)}
+.hist-item{font-size:.85rem;color:var(--text-dim);padding:2px 0}
+.hist-row-main .btn-icon{width:26px;height:26px;border:1px solid var(--border);border-radius:6px;background:var(--card);color:var(--text-dim);cursor:pointer;font-size:.75rem;line-height:1;transition:all .15s}
+.hist-row-main .btn-icon:hover{border-color:var(--primary);color:var(--primary)}
+.hist-row-main .btn-icon.danger:hover{border-color:var(--danger);color:var(--danger)}
+.hist-row-detail td{background:var(--card)}
+
+.bar-form{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;margin-bottom:20px}
+.bar-form .field{display:flex;flex-direction:column;gap:4px}
+.bar-form .field label{font-size:.8rem;color:var(--text-dim)}
+.bar-form .field .input{width:140px}
+.bar-table{width:100%;border-collapse:collapse}
+.bar-table th,.bar-table td{padding:10px 14px;text-align:left;border-bottom:1px solid var(--border)}
+.bar-table th{color:var(--text-dim);font-size:.8rem;text-transform:uppercase;letter-spacing:.04em;font-weight:600}
+.bar-table tr:hover td{background:var(--card)}
+.bar-actions{display:flex;gap:6px}
+.bar-actions .btn-icon{width:28px;height:28px;border:1px solid var(--border);border-radius:6px;background:var(--card);color:var(--text-dim);cursor:pointer;font-size:.8rem;display:flex;align-items:center;justify-content:center;transition:all .15s}
+.bar-actions .btn-icon:hover{border-color:var(--primary);color:var(--primary)}
+.bar-actions .btn-icon.danger:hover{border-color:var(--danger);color:var(--danger)}
+
+.order-block{border-top:1px solid var(--border);padding-top:12px;display:flex;flex-direction:column;gap:8px}
+.order-add{display:flex;gap:6px;align-items:center}
+.order-add .input,.order-add select{padding:6px 10px;font-size:.85rem}
+.order-add select{flex:1;min-width:0;background:var(--input-bg);color:var(--text);border:1px solid var(--input-border);border-radius:6px;outline:none}
+.order-add .qty-input{width:52px;text-align:center}
+.order-add .btn-add{padding:6px 12px;border:none;border-radius:6px;background:var(--primary);color:#fff;font-size:.85rem;font-weight:600;cursor:pointer;white-space:nowrap}
+.order-add .btn-add:hover{background:var(--primary-hover)}
+.order-add .btn-add:disabled{opacity:.4;cursor:default}
+.order-list{display:flex;flex-direction:column;gap:4px}
+.order-row{display:flex;align-items:center;justify-content:space-between;font-size:.85rem;padding:4px 0;color:var(--text-dim)}
+.order-row .order-name{flex:1}
+.order-row .order-qty{white-space:nowrap}
+.order-row .order-price{width:70px;text-align:right;color:var(--text);font-weight:500}
+.order-row .order-remove{width:22px;height:22px;border:none;background:none;color:var(--text-dim);cursor:pointer;font-size:1rem;line-height:1;border-radius:4px;flex-shrink:0;transition:color .15s}
+.order-row .order-remove:hover{color:var(--danger)}
+.order-total{display:flex;justify-content:space-between;font-size:.9rem;font-weight:600;color:var(--primary);border-top:1px solid var(--border);padding-top:6px;margin-top:4px}
+
+.settings-list{display:flex;flex-direction:column;gap:24px;max-width:480px}
+.setting-group{display:flex;flex-direction:column;gap:10px}
+.setting-group h3{font-size:1rem;font-weight:600}
+.setting-row{display:flex;gap:10px;align-items:center}
+.setting-row .input{width:120px}
+
+.toast{position:fixed;bottom:24px;right:24px;padding:12px 20px;border-radius:8px;font-size:.9rem;font-weight:500;color:#fff;opacity:0;transform:translateY(12px);transition:all .3s;z-index:999;pointer-events:none}
+.toast.show{opacity:1;transform:translateY(0)}
+.toast-success{background:#238636}
+.toast-error{background:#da3633}
+
+@media(max-width:600px){
+  .header{padding:10px 16px}.tabs{padding:0 16px}.main{padding:16px}
+  .tables-grid{grid-template-columns:1fr}
+  .timer-lg{font-size:2rem}
+}
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>Iris</h1>
+  <div class="header-btns">
+    <button class="icon-btn" id="theme-btn" onclick="toggleTheme()" title="Тема"></button>
+    <button class="icon-btn" id="shutdown-btn" onclick="shutdownApp()" title="Выключить">⏻</button>
+  </div>
+</div>
+
+<div class="tabs">
+  <button class="tab active" data-tab="tables" onclick="switchTab('tables')">Игровые столы</button>
+  <button class="tab" data-tab="history" onclick="switchTab('history')">История</button>
+  <button class="tab" data-tab="bar" onclick="switchTab('bar')">Бар</button>
+  <button class="tab" data-tab="settings" onclick="switchTab('settings')">Настройки</button>
+</div>
+
+<div class="main">
+  <section id="tables-tab" class="tab-content active">
+    <div class="tables-grid" id="tables-grid"></div>
+  </section>
+
+  <section id="history-tab" class="tab-content">
+    <div class="filters">
+      <input type="date" class="input" id="h-from">
+      <input type="date" class="input" id="h-to">
+      <button class="btn btn-outline btn-sm" onclick="loadHistory()">Показать</button>
+    </div>
+    <table class="hist-table">
+      <thead><tr><th>Начало</th><th>Окончание</th><th>Стол</th><th>Игрок</th><th>Длительность</th><th>Время</th><th>Бар</th><th>Сумма</th><th></th><th></th></tr></thead>
+      <tbody id="h-body"></tbody>
+    </table>
+    <div class="hist-footer" id="h-total"></div>
+    <div style="margin-top:24px">
+      <h3 style="font-size:1rem;margin-bottom:10px">Прямые продажи бара</h3>
+      <table class="hist-table">
+        <thead><tr><th>Дата</th><th>Товар</th><th>Кол-во</th><th>Цена</th><th>Сумма</th></tr></thead>
+        <tbody id="h-sales-body"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section id="bar-tab" class="tab-content">
+    <div class="bar-form" id="bar-form">
+      <div class="field"><label>Название</label><input class="input" id="bar-name" placeholder="Кофе"></div>
+      <div class="field"><label>Цена</label><input type="number" class="input" id="bar-price" min="0" step="1" placeholder="150"></div>
+      <div class="field"><label>Остаток</label><input type="number" class="input" id="bar-stock" min="0" step="1" placeholder="10"></div>
+      <button class="btn btn-primary btn-sm" onclick="addBarItem()">Добавить</button>
+    </div>
+    <table class="bar-table">
+      <thead><tr><th>Название</th><th>Цена</th><th>Остаток</th><th></th></tr></thead>
+      <tbody id="bar-body"></tbody>
+    </table>
+    <div style="margin-top:24px">
+      <h3 style="font-size:1rem;margin-bottom:10px">Быстрая продажа (без стола)</h3>
+      <div class="order-add">
+        <select id="sell-sel"><option value="">Товар...</option></select>
+        <input type="number" class="input qty-input" id="sell-qty" min="1" value="1">
+        <button class="btn-add" onclick="sellBar()">Продать (Оплачено)</button>
+      </div>
+    </div>
+  </section>
+
+  <section id="settings-tab" class="tab-content">
+    <div class="settings-list">
+      <div class="setting-group">
+        <h3>Тариф (час)</h3>
+        <div class="setting-row">
+          <input type="number" class="input" id="s-rate" min="0" step="1">
+          <button class="btn btn-outline btn-sm" onclick="applyRate()">Применить ко всем свободным</button>
+        </div>
+      </div>
+      <div class="setting-group">
+        <h3>Количество столов</h3>
+        <div class="setting-row">
+          <input type="number" class="input" id="s-count" min="1" max="50" step="1">
+          <button class="btn btn-outline btn-sm" onclick="applyCount()">Применить</button>
+        </div>
+      </div>
+    </div>
+  </section>
+</div>
+
+<script>
+let tables = [];
+let currentTab = "tables";
+const modes = {};
+let barItems = [];
+const tableOrders = {};
+
+async function api(method, path, body) {
+  const opts = { method, headers: {} };
+  if (body !== undefined) {
+    opts.headers["Content-Type"] = "application/json";
+    opts.body = JSON.stringify(body);
+  }
+  const r = await fetch(path, opts);
+  return r.json();
+}
+
+async function loadTables() {
+  tables = await api("GET", "/api/tables");
+  renderTables();
+}
+
+async function startTable(id) {
+  const m = modes[id] || { mode: "fact", minutes: 30 };
+  const inp = document.getElementById("name-" + id);
+  const playerName = inp ? inp.value.trim() : "";
+  await api("POST", "/api/tables/" + id + "/start", {
+    playerName: playerName,
+    mode: m.mode,
+    minutes: m.minutes
+  });
+  await loadTables();
+}
+
+async function stopTable(id) {
+  await api("POST", "/api/tables/" + id + "/stop");
+  await loadTables();
+}
+
+async function loadHistory() {
+  const f = document.getElementById("h-from").value;
+  const t = document.getElementById("h-to").value;
+  let url = "/api/history";
+  const p = new URLSearchParams();
+  if (f) p.set("from", f);
+  if (t) p.set("to", t);
+  if (p.toString()) url += "?" + p;
+  const data = await api("GET", url);
+  renderHistory(data);
+}
+
+async function loadSettings() {
+  const s = await api("GET", "/api/settings");
+  document.getElementById("s-rate").value = s.hourly_rate || "600";
+  document.getElementById("s-count").value = s.table_count || "6";
+}
+
+async function applyRate() {
+  const rate = parseInt(document.getElementById("s-rate").value) || 0;
+  await api("PUT", "/api/settings/rate", { rate: rate });
+  await loadTables();
+  toast("Тариф обновлён");
+}
+
+async function applyCount() {
+  const count = parseInt(document.getElementById("s-count").value) || 1;
+  const res = await api("PUT", "/api/settings/tables", { count: count });
+  if (res.error) { toast(res.error, "error"); return; }
+  tables = res.tables;
+  renderTables();
+  toast("Столы обновлены");
+}
+
+function calcCost(t, now) {
+  if (t.status === "free") return 0;
+  const elapsed = (now - t.start_time) / 1000;
+  if (t.status === "fact") return (elapsed / 3600) * t.hourly_rate;
+  const bdur = (t.target_end_time - t.start_time) / 1000;
+  if (elapsed <= bdur) return t.base_cost;
+  return t.base_cost + ((elapsed - bdur) / 3600) * t.hourly_rate;
+}
+
+function barSum(t) {
+  return (tableOrders[t.id] || []).reduce(function(s, o) { return s + o.total_price; }, 0);
+}
+
+function calcTotal(t, now) {
+  return calcCost(t, now) + barSum(t);
+}
+
+function fmtDur(ms) {
+  const s = Math.floor(ms / 1000);
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const sec = s % 60;
+  return pad(h) + ":" + pad(m) + ":" + pad(sec);
+}
+function pad(n) { return String(n).padStart(2, "0"); }
+
+function fmtMin(min) {
+  if (min < 60) return min + " мин";
+  const h = Math.floor(min / 60);
+  const m = min % 60;
+  return m ? h + " ч " + m + " мин" : h + " ч";
+}
+
+function esc(s) {
+  var d = document.createElement("div");
+  d.textContent = s;
+  return d.innerHTML;
+}
+
+function badgeInfo(t) {
+  if (t.status === "free") return ["Свободен", "badge-free"];
+  var now = Date.now();
+  if (t.status === "booking" && now > t.target_end_time) return ["ОВЕРТАЙМ", "badge-overtime"];
+  return [t.status === "fact" ? "Открытый чек" : "Фикс. время", "badge-active"];
+}
+
+function renderTables() {
+  document.getElementById("tables-grid").innerHTML = tables.map(renderCard).join("");
+  tables.forEach(function(t) {
+    if (t.status !== "free") loadTableOrders(t.id);
+  });
+}
+
+function renderCard(t) {
+  if (t.status === "free") {
+    var m = modes[t.id] || { mode: "fact", minutes: 30 };
+    return '<div class="card" id="card-' + t.id + '">' +
+      '<div class="card-header"><h3>Стол ' + t.id + '</h3><span class="badge badge-free">Свободен</span></div>' +
+      '<div class="card-setup">' +
+      '<input class="input" id="name-' + t.id + '" placeholder="Имя игрока">' +
+      '<div class="toggle-group">' +
+      '<button class="toggle-btn' + (m.mode === "fact" ? " active" : "") + '" onclick="setMode(' + t.id + ',\'fact\')">Открытый чек</button>' +
+      '<button class="toggle-btn' + (m.mode === "booking" ? " active" : "") + '" onclick="setMode(' + t.id + ',\'booking\')">Фикс. время</button>' +
+      '</div>' +
+      '<div class="time-row' + (m.mode === "booking" ? "" : " hidden") + '" id="time-' + t.id + '">' +
+      [15, 30, 60, 120].map(function(v) {
+        return '<button class="time-btn' + (m.minutes === v ? " selected" : "") + '" onclick="setMin(' + t.id + ',' + v + ')">' + v + ' мин</button>';
+      }).join("") +
+      '<input type="number" class="input time-custom" id="custom-' + t.id + '" min="1" max="480" placeholder="своё" value="' + (m.minutes && [15,30,60,120].indexOf(m.minutes) === -1 ? m.minutes : "") + '" oninput="setCustomMin(' + t.id + ',this.value)">' +
+      '</div>' +
+      '<button class="btn btn-primary" onclick="startTable(' + t.id + ')">Начать</button>' +
+      '</div></div>';
+  }
+
+  var now = Date.now();
+  var overtime = t.status === "booking" && now > t.target_end_time;
+  var bi = badgeInfo(t);
+
+  return '<div class="card' + (overtime ? " overtime" : "") + '" id="card-' + t.id + '">' +
+    '<div class="card-header"><h3>Стол ' + t.id + '</h3><span class="badge ' + bi[1] + '">' +
+    (overtime ? "⚠ " : "") + bi[0] + '</span></div>' +
+    '<div class="card-active">' +
+    '<div class="player-name-lg">' + esc(t.player_name || "Игрок") + '</div>' +
+    '<div class="timer-lg" id="timer-' + t.id + '">' + fmtDur(now - t.start_time) + '</div>' +
+    '<div class="cost-lg" id="cost-' + t.id + '">' + calcTotal(t, now).toFixed(2) + '</div>' +
+    '<div class="cost-breakdown" id="cost-bd-' + t.id + '">Время: ' + calcCost(t, now).toFixed(2) + ' · Бар: ' + barSum(t).toFixed(2) + '</div>' +
+    (overtime ? '<div class="overtime-label">⚠ ОВЕРТАЙМ</div>' : '') +
+    '<div class="order-block">' +
+    '<div style="font-size:.8rem;color:var(--text-dim);font-weight:600;text-transform:uppercase;letter-spacing:.04em">Добавить из бара</div>' +
+    orderSelectHtml(t.id) +
+    '</div>' +
+    '<div id="orders-' + t.id + '"></div>' +
+    '<button class="btn btn-danger" onclick="stopTable(' + t.id + ')">Завершить стол</button>' +
+    '</div></div>';
+}
+
+function renderHistory(data) {
+  var rows = data.rows || [];
+  var bd = data.breakdown || { time: 0, bar_tables: 0, bar_direct: 0, cash: 0 };
+  var sales = data.direct_sales || [];
+  var tb = document.getElementById("h-body");
+  if (!rows.length) {
+    tb.innerHTML = '<tr><td colspan="10" class="empty-msg">Нет записей</td></tr>';
+  } else {
+    tb.innerHTML = rows.map(function(r) {
+      var dsStart = new Date(r.session_start);
+      var startStr = dsStart.toLocaleDateString("ru-RU") + " " + dsStart.toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" });
+      var d = new Date(r.session_end);
+      var ds = d.toLocaleDateString("ru-RU") + " " + d.toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" });
+      var items = (r.orders || []).map(function(o) {
+        return '<div class="hist-item">' + esc(o.item_name) + ' — ' + o.quantity + ' шт × ' + (+o.price_per_unit.toFixed(2)) + ' = ' + o.total_price.toFixed(2) + '</div>';
+      }).join("") || '<div class="hist-item">Без позиций бара</div>';
+      return '<tr class="hist-row-main">' +
+        "<td>" + startStr + "</td>" +
+        "<td>" + ds + "</td>" +
+        "<td>Стол " + r.table_id + "</td>" +
+        "<td>" + esc(r.player_name || "—") + "</td>" +
+        "<td>" + fmtMin(r.total_duration_minutes) + "</td>" +
+        "<td>" + (+r.time_cost).toFixed(2) + "</td>" +
+        "<td>" + (+r.bar_total).toFixed(2) + "</td>" +
+        "<td>" + r.total_paid.toFixed(2) + "</td>" +
+        '<td><button class="btn-icon" onclick="toggleHistDetail(' + r.id + ')" title="Детализация">ⓘ</button></td>' +
+        '<td><button class="btn-icon danger" onclick="deleteHistory(' + r.id + ')" title="Удалить запись">&times;</button></td>' +
+        "</tr>" +
+        '<tr class="hist-row-detail" id="hist-detail-' + r.id + '" style="display:none"><td colspan="10">' + items + '</td></tr>';
+    }).join("");
+  }
+  document.getElementById("h-total").textContent =
+    "Время: " + bd.time.toFixed(2) +
+    " · Бар на столах: " + bd.bar_tables.toFixed(2) +
+    " · Прямые продажи: " + bd.bar_direct.toFixed(2) +
+    " · Касса: " + bd.cash.toFixed(2);
+
+  var stb = document.getElementById("h-sales-body");
+  if (!sales.length) {
+    stb.innerHTML = '<tr><td colspan="5" class="empty-msg">Нет продаж</td></tr>';
+  } else {
+    stb.innerHTML = sales.map(function(s) {
+      var d = new Date(s.sale_time);
+      var ds = d.toLocaleDateString("ru-RU") + " " + d.toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" });
+      return "<tr><td>" + ds + "</td><td>" + esc(s.item_name) + "</td><td>" + s.quantity + " шт</td><td>" + (+s.price_per_unit.toFixed(2)) + "</td><td>" + s.total_price.toFixed(2) + "</td></tr>";
+    }).join("");
+  }
+}
+
+function toggleHistDetail(id) {
+  var el = document.getElementById("hist-detail-" + id);
+  if (el) el.style.display = el.style.display === "none" ? "" : "none";
+}
+
+async function deleteHistory(id) {
+  if (!confirm("Удалить эту запись из истории?")) return;
+  var res = await api("DELETE", "/api/history/" + id);
+  if (res.error) { toast(res.error, "error"); return; }
+  toast("Запись удалена");
+  loadHistory();
+}
+
+setInterval(function() {
+  if (currentTab !== "tables") return;
+  var now = Date.now();
+  tables.forEach(function(t) {
+    if (t.status === "free") return;
+    var te = document.getElementById("timer-" + t.id);
+    var ce = document.getElementById("cost-" + t.id);
+    var card = document.getElementById("card-" + t.id);
+    if (!te) return;
+    te.textContent = fmtDur(now - t.start_time);
+    ce.textContent = calcTotal(t, now).toFixed(2);
+    var bd = document.getElementById("cost-bd-" + t.id);
+    if (bd) bd.textContent = "Время: " + calcCost(t, now).toFixed(2) + " · Бар: " + barSum(t).toFixed(2);
+    var ot = t.status === "booking" && now > t.target_end_time;
+    if (ot && card && !card.classList.contains("overtime")) {
+      card.classList.add("overtime");
+      var badge = card.querySelector(".badge");
+      if (badge) { badge.className = "badge badge-overtime"; badge.textContent = "⚠ ОВЕРТАЙМ"; }
+      if (!card.querySelector(".overtime-label")) {
+        var lbl = document.createElement("div");
+        lbl.className = "overtime-label";
+        lbl.textContent = "⚠ ОВЕРТАЙМ";
+        card.querySelector(".card-active").insertBefore(lbl, card.querySelector(".btn-danger"));
+      }
+    }
+  });
+}, 1000);
+
+function setMode(id, mode) {
+  if (!modes[id]) modes[id] = { mode: "fact", minutes: 30 };
+  modes[id].mode = mode;
+  var card = document.getElementById("card-" + id);
+  if (!card) return;
+  var btns = card.querySelectorAll(".toggle-btn");
+  btns[0].classList.toggle("active", mode === "fact");
+  btns[1].classList.toggle("active", mode === "booking");
+  var tr = document.getElementById("time-" + id);
+  if (tr) tr.classList.toggle("hidden", mode !== "booking");
+}
+
+function setMin(id, min) {
+  if (!modes[id]) modes[id] = { mode: "booking", minutes: 30 };
+  modes[id].minutes = min;
+  var tr = document.getElementById("time-" + id);
+  if (!tr) return;
+  tr.querySelectorAll(".time-btn").forEach(function(b) {
+    b.classList.toggle("selected", parseInt(b.textContent) === min);
+  });
+  var ci = document.getElementById("custom-" + id);
+  if (ci) ci.value = "";
+}
+
+function setCustomMin(id, val) {
+  var min = parseInt(val);
+  if (!min || min < 1) return;
+  if (!modes[id]) modes[id] = { mode: "booking", minutes: 30 };
+  modes[id].minutes = min;
+  var tr = document.getElementById("time-" + id);
+  if (tr) tr.querySelectorAll(".time-btn").forEach(function(b) { b.classList.remove("selected"); });
+}
+
+function switchTab(tab) {
+  currentTab = tab;
+  document.querySelectorAll(".tab").forEach(function(el) { el.classList.toggle("active", el.dataset.tab === tab); });
+  document.querySelectorAll(".tab-content").forEach(function(el) { el.classList.toggle("active", el.id === tab + "-tab"); });
+  if (tab === "history") loadHistory();
+  if (tab === "bar") loadBar();
+  if (tab === "settings") loadSettings();
+}
+
+// ── Bar ───────────────────────────────────────────────────
+
+async function loadBar() {
+  barItems = await api("GET", "/api/bar");
+  renderBar();
+}
+
+async function addBarItem() {
+  var name = document.getElementById("bar-name").value.trim();
+  var price = parseInt(document.getElementById("bar-price").value) || 0;
+  var stock = parseInt(document.getElementById("bar-stock").value) || 0;
+  if (!name) { toast("Введите название", "error"); return; }
+  barItems = await api("POST", "/api/bar", { name: name, price: price, stock: stock });
+  renderBar();
+  document.getElementById("bar-name").value = "";
+  document.getElementById("bar-price").value = "";
+  document.getElementById("bar-stock").value = "";
+  toast("Товар добавлен");
+}
+
+async function restockBarItem(id) {
+  var qty = prompt("Сколько добавить на склад?");
+  if (!qty) return;
+  qty = parseInt(qty) || 0;
+  if (qty <= 0) return;
+  var item = barItems.find(function(i) { return i.id === id; });
+  if (!item) return;
+  barItems = await api("PUT", "/api/bar/" + id, { stock: item.stock + qty });
+  renderBar();
+  toast("Остаток обновлён");
+}
+
+async function deleteBarItem(id) {
+  if (!confirm("Удалить товар?")) return;
+  barItems = await api("DELETE", "/api/bar/" + id);
+  renderBar();
+  toast("Товар удалён");
+}
+
+function renderBar() {
+  renderSellSelect();
+  var tb = document.getElementById("bar-body");
+  if (!barItems.length) {
+    tb.innerHTML = '<tr><td colspan="4" class="empty-msg">Нет товаров</td></tr>';
+    return;
+  }
+  tb.innerHTML = barItems.map(function(item) {
+    return '<tr>' +
+      '<td>' + esc(item.name) + '</td>' +
+      '<td>' + item.price + '</td>' +
+      '<td>' + item.stock + '</td>' +
+      '<td class="bar-actions">' +
+      '<button class="btn-icon" onclick="restockBarItem(' + item.id + ')" title="Пополнить">+</button>' +
+      '<button class="btn-icon danger" onclick="deleteBarItem(' + item.id + ')" title="Удалить">&times;</button>' +
+      '</td></tr>';
+  }).join("");
+}
+
+function renderSellSelect() {
+  var sel = document.getElementById("sell-sel");
+  if (!sel) return;
+  var available = barItems.filter(function(i) { return i.stock > 0; });
+  sel.innerHTML = '<option value="">Товар...</option>' + available.map(function(i) {
+    return '<option value="' + i.id + '">' + esc(i.name) + ' (' + i.price + ' / ' + i.stock + ' шт)</option>';
+  }).join("");
+}
+
+async function sellBar() {
+  var sel = document.getElementById("sell-sel");
+  if (!sel || !sel.value) { toast("Выберите товар", "error"); return; }
+  var itemId = parseInt(sel.value);
+  var qty = parseInt(document.getElementById("sell-qty").value) || 1;
+  var res = await api("POST", "/api/bar/sell", { itemId: itemId, quantity: qty });
+  if (res.error) { toast(res.error, "error"); return; }
+  barItems = res.barItems || barItems;
+  renderBar();
+  document.getElementById("sell-qty").value = 1;
+  toast("Продано: " + res.sale.item_name + " × " + res.sale.quantity + " — " + res.sale.total_price.toFixed(2));
+}
+
+async function loadTableOrders(id) {
+  var data = await api("GET", "/api/tables/" + id + "/orders");
+  tableOrders[id] = data.orders || [];
+  renderOrderList(id, data.total || 0);
+}
+
+async function addTableOrder(tableId) {
+  var sel = document.getElementById("order-sel-" + tableId);
+  var qtyInp = document.getElementById("order-qty-" + tableId);
+  if (!sel || !sel.value) return;
+  var itemId = parseInt(sel.value);
+  var qty = parseInt(qtyInp.value) || 1;
+  var res = await api("POST", "/api/tables/" + tableId + "/orders", { itemId: itemId, quantity: qty });
+  if (res.error) { toast(res.error, "error"); return; }
+  tableOrders[tableId] = res.orders || [];
+  barItems = res.barItems || barItems;
+  renderOrderList(tableId, res.ordersTotal || 0);
+  renderBar();
+  var ce = document.getElementById("cost-" + tableId);
+  if (ce) {
+    var t = tables.find(function(tt) { return tt.id === tableId; });
+    if (t) ce.textContent = calcTotal(t, Date.now()).toFixed(2);
+  }
+  toast("Товар добавлен");
+}
+
+function renderOrderList(tableId, total) {
+  var el = document.getElementById("orders-" + tableId);
+  if (!el) return;
+  var orders = tableOrders[tableId] || [];
+  if (!orders.length) { el.innerHTML = ''; return; }
+  var html = '<div class="order-list">';
+  orders.forEach(function(o) {
+    html += '<div class="order-row">' +
+      '<span class="order-name">' + esc(o.item_name) + '</span>' +
+      '<span class="order-qty">&nbsp;— ' + o.quantity + ' шт × ' + (+o.price_per_unit.toFixed(2)) + '</span>' +
+      '<span class="order-price">= ' + o.total_price.toFixed(2) + '</span>' +
+      '<button class="order-remove" title="Отменить позицию" onclick="deleteTableOrder(' + tableId + ',' + o.id + ')">&times;</button>' +
+      '</div>';
+  });
+  html += '</div><div class="order-total"><span>Бар</span><span>' + total.toFixed(2) + '</span></div>';
+  el.innerHTML = html;
+}
+
+async function deleteTableOrder(tableId, orderId) {
+  if (!confirm("Отменить позицию? Товар вернётся на склад.")) return;
+  var res = await api("DELETE", "/api/tables/" + tableId + "/orders/" + orderId);
+  if (res.error) { toast(res.error, "error"); return; }
+  tableOrders[tableId] = res.orders || [];
+  barItems = res.barItems || barItems;
+  renderOrderList(tableId, res.ordersTotal || 0);
+  renderBar();
+  var ce = document.getElementById("cost-" + tableId);
+  if (ce) {
+    var t = tables.find(function(tt) { return tt.id === tableId; });
+    if (t) ce.textContent = calcTotal(t, Date.now()).toFixed(2);
+  }
+  toast("Позиция отменена");
+}
+
+function orderSelectHtml(tableId) {
+  var available = barItems.filter(function(i) { return i.stock > 0; });
+  if (!available.length) return '<div style="font-size:.85rem;color:var(--text-dim)">Нет товаров на складе</div>';
+  var h = '<div class="order-add">' +
+    '<select id="order-sel-' + tableId + '">' +
+    '<option value="">Товар...</option>';
+  available.forEach(function(i) {
+    h += '<option value="' + i.id + '">' + esc(i.name) + ' (' + i.price + ' / ' + i.stock + ' шт)</option>';
+  });
+  h += '</select>' +
+    '<input type="number" class="input qty-input" id="order-qty-' + tableId + '" min="1" value="1">' +
+    '<button class="btn-add" onclick="addTableOrder(' + tableId + ')">+</button>' +
+    '</div>';
+  return h;
+}
+
+function loadTheme() {
+  var saved = localStorage.getItem("iris-theme") || "dark";
+  document.documentElement.setAttribute("data-theme", saved);
+  document.getElementById("theme-btn").textContent = saved === "dark" ? "☀" : "☾";
+}
+
+function toggleTheme() {
+  var cur = document.documentElement.getAttribute("data-theme");
+  var next = cur === "dark" ? "light" : "dark";
+  document.documentElement.setAttribute("data-theme", next);
+  localStorage.setItem("iris-theme", next);
+  document.getElementById("theme-btn").textContent = next === "dark" ? "☀" : "☾";
+}
+
+async function shutdownApp() {
+  if (!confirm("Выключить приложение Iris?")) return;
+  try { await api("POST", "/api/shutdown"); } catch (e) {}
+  document.body.innerHTML = '<div style="display:flex;align-items:center;justify-content:center;min-height:100vh;color:var(--text);font-size:1.2rem;padding:2rem;text-align:center">Приложение Iris выключено. Вы можете закрыть эту вкладку браузера.</div>';
+}
+
+function toast(msg, type) {
+  var el = document.createElement("div");
+  el.className = "toast toast-" + (type || "success");
+  el.textContent = msg;
+  document.body.appendChild(el);
+  requestAnimationFrame(function() { el.classList.add("show"); });
+  setTimeout(function() {
+    el.classList.remove("show");
+    setTimeout(function() { el.remove(); }, 300);
+  }, 2500);
+}
+
+loadTheme();
+loadTables();
+loadBar();
+</script>
+</body>
+</html>
