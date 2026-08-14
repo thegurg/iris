@@ -96,6 +96,9 @@ body{font-family:system-ui,-apple-system,sans-serif;background:var(--bg);color:v
 .hist-row-main .btn-icon{width:26px;height:26px;border:1px solid var(--border);border-radius:6px;background:var(--card);color:var(--text-dim);cursor:pointer;font-size:.75rem;line-height:1;transition:all .15s}
 .hist-row-main .btn-icon:hover{border-color:var(--primary);color:var(--primary)}
 .hist-row-main .btn-icon.danger:hover{border-color:var(--danger);color:var(--danger)}
+.hist-table .btn-icon{width:26px;height:26px;border:1px solid var(--border);border-radius:6px;background:var(--card);color:var(--text-dim);cursor:pointer;font-size:.75rem;line-height:1;transition:all .15s}
+.hist-table .btn-icon:hover{border-color:var(--primary);color:var(--primary)}
+.hist-table .btn-icon.danger:hover{border-color:var(--danger);color:var(--danger)}
 .hist-row-detail td{background:var(--card)}
 
 .bar-form{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;margin-bottom:20px}
@@ -159,6 +162,7 @@ body{font-family:system-ui,-apple-system,sans-serif;background:var(--bg);color:v
 <div class="tabs">
   <button class="tab active" data-tab="tables" onclick="switchTab('tables')">Игровые столы</button>
   <button class="tab" data-tab="history" onclick="switchTab('history')">История</button>
+  <button class="tab" data-tab="profit" onclick="switchTab('profit')">Прибыль</button>
   <button class="tab" data-tab="bar" onclick="switchTab('bar')">Бар</button>
   <button class="tab" data-tab="settings" onclick="switchTab('settings')">Настройки</button>
 </div>
@@ -182,9 +186,39 @@ body{font-family:system-ui,-apple-system,sans-serif;background:var(--bg);color:v
     <div style="margin-top:24px">
       <h3 style="font-size:1rem;margin-bottom:10px">Прямые продажи бара</h3>
       <table class="hist-table">
-        <thead><tr><th>Дата</th><th>Товар</th><th>Кол-во</th><th>Цена</th><th>Сумма</th></tr></thead>
+        <thead><tr><th>Дата</th><th>Товар</th><th>Кол-во</th><th>Цена</th><th>Сумма</th><th></th></tr></thead>
         <tbody id="h-sales-body"></tbody>
       </table>
+    </div>
+  </section>
+
+  <section id="profit-tab" class="tab-content">
+    <div class="filters">
+      <input type="date" class="input" id="p-from">
+      <input type="date" class="input" id="p-to">
+      <button class="btn btn-outline btn-sm" onclick="loadProfit()">Показать</button>
+    </div>
+    <div class="settings-list" style="max-width:none">
+      <div class="setting-group">
+        <h3>Заработано за период</h3>
+        <table class="hist-table">
+          <tbody id="p-earned-body"></tbody>
+        </table>
+      </div>
+      <div class="setting-group">
+        <h3>Затраты</h3>
+        <div class="bar-form">
+          <div class="field"><label>Описание</label><input class="input" id="exp-name" placeholder="Продукты, аренда..."></div>
+          <div class="field"><label>Сумма</label><input type="number" class="input" id="exp-amount" min="0" step="1" placeholder="0"></div>
+          <div class="field"><label>Дата</label><input type="date" class="input" id="exp-date"></div>
+          <button class="btn btn-primary btn-sm" onclick="addExpense()">Добавить</button>
+        </div>
+        <table class="hist-table">
+          <thead><tr><th>Дата</th><th>Описание</th><th>Сумма</th><th></th></tr></thead>
+          <tbody id="p-exp-body"></tbody>
+        </table>
+      </div>
+      <div class="hist-footer" id="p-total"></div>
     </div>
   </section>
 
@@ -437,14 +471,92 @@ function renderHistory(data) {
 
   var stb = document.getElementById("h-sales-body");
   if (!sales.length) {
-    stb.innerHTML = '<tr><td colspan="5" class="empty-msg">Нет продаж</td></tr>';
+    stb.innerHTML = '<tr><td colspan="6" class="empty-msg">Нет продаж</td></tr>';
   } else {
     stb.innerHTML = sales.map(function(s) {
       var d = new Date(s.sale_time);
       var ds = d.toLocaleDateString("ru-RU") + " " + d.toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" });
-      return "<tr><td>" + ds + "</td><td>" + esc(s.item_name) + "</td><td>" + s.quantity + " шт</td><td>" + (+s.price_per_unit.toFixed(2)) + "</td><td>" + s.total_price.toFixed(2) + "</td></tr>";
+      return "<tr><td>" + ds + "</td><td>" + esc(s.item_name) + "</td><td>" + s.quantity + " шт</td><td>" + (+s.price_per_unit.toFixed(2)) + "</td><td>" + s.total_price.toFixed(2) + "</td>" +
+        '<td><button class="btn-icon danger" onclick="deleteDirectSale(' + s.id + ')" title="Удалить продажу">&times;</button></td></tr>';
     }).join("");
   }
+}
+
+async function deleteDirectSale(id) {
+  if (!confirm("Удалить эту продажу? Товар вернётся на склад.")) return;
+  var res = await api("DELETE", "/api/bar/sales/" + id);
+  if (res.error) { toast(res.error, "error"); return; }
+  toast("Продажа удалена");
+  loadHistory();
+}
+
+// ── Profit ────────────────────────────────────────────────
+
+function todayStr() {
+  var d = new Date();
+  return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+}
+
+async function loadProfit() {
+  var f = document.getElementById("p-from");
+  var t = document.getElementById("p-to");
+  if (!f.value) f.value = todayStr();
+  if (!t.value) t.value = todayStr();
+  var data = await api("GET", "/api/analytics?from=" + f.value + "&to=" + t.value);
+  renderProfit(data);
+}
+
+function renderProfit(data) {
+  var e = data.earned || {};
+  var rows = [
+    ["Время игры", e.time || 0],
+    ["Бар на столах", e.bar_tables || 0],
+    ["Прямые продажи", e.bar_direct || 0],
+    ["Итого заработано", e.total || 0]
+  ];
+  document.getElementById("p-earned-body").innerHTML = rows.map(function(r) {
+    return '<tr><td>' + r[0] + '</td><td style="text-align:right">' + (+r[1]).toFixed(2) + '</td></tr>';
+  }).join("");
+
+  var exps = data.expenses || [];
+  var tb = document.getElementById("p-exp-body");
+  if (!exps.length) {
+    tb.innerHTML = '<tr><td colspan="4" class="empty-msg">Нет затрат</td></tr>';
+  } else {
+    tb.innerHTML = exps.map(function(x) {
+      var d = new Date(x.expense_date);
+      return '<tr><td>' + d.toLocaleDateString("ru-RU") + '</td><td>' + esc(x.description) + '</td><td>' + (+x.amount).toFixed(2) + '</td>' +
+        '<td><button class="btn-icon danger" onclick="deleteExpense(' + x.id + ')" title="Удалить">&times;</button></td></tr>';
+    }).join("");
+  }
+
+  var profit = data.profit || 0;
+  var el = document.getElementById("p-total");
+  el.innerHTML = 'Заработано: ' + (e.total || 0).toFixed(2) +
+    ' · Затраты: ' + data.expenses_total.toFixed(2) +
+    ' · Прибыль: <span style="color:' + (profit < 0 ? "var(--danger)" : "var(--success)") + '">' + profit.toFixed(2) + '</span>';
+}
+
+async function addExpense() {
+  var name = document.getElementById("exp-name").value.trim();
+  var amount = parseFloat(document.getElementById("exp-amount").value) || 0;
+  if (!name) { toast("Введите описание", "error"); return; }
+  if (amount <= 0) { toast("Введите сумму", "error"); return; }
+  var date = document.getElementById("exp-date").value;
+  var res = await api("POST", "/api/expenses", { description: name, amount: amount, date: date });
+  if (res.error) { toast(res.error, "error"); return; }
+  document.getElementById("exp-name").value = "";
+  document.getElementById("exp-amount").value = "";
+  toast("Расход добавлен");
+  loadProfit();
+}
+
+async function deleteExpense(id) {
+  if (!confirm("Удалить расход?")) return;
+  var res = await api("DELETE", "/api/expenses/" + id);
+  if (res.error) { toast(res.error, "error"); return; }
+  toast("Расход удалён");
+  loadProfit();
 }
 
 function toggleHistDetail(id) {
@@ -526,6 +638,7 @@ function switchTab(tab) {
   document.querySelectorAll(".tab").forEach(function(el) { el.classList.toggle("active", el.dataset.tab === tab); });
   document.querySelectorAll(".tab-content").forEach(function(el) { el.classList.toggle("active", el.id === tab + "-tab"); });
   if (tab === "history") loadHistory();
+  if (tab === "profit") loadProfit();
   if (tab === "bar") loadBar();
   if (tab === "settings") loadSettings();
 }

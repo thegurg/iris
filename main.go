@@ -104,6 +104,12 @@ CREATE TABLE IF NOT EXISTS bar_sales (
   total_price REAL DEFAULT 0,
   sale_time INTEGER DEFAULT 0
 );
+CREATE TABLE IF NOT EXISTS expenses (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  description TEXT NOT NULL,
+  amount REAL DEFAULT 0,
+  expense_date INTEGER DEFAULT 0
+);
 `)
 	if err != nil {
 		return err
@@ -224,6 +230,13 @@ type barSale struct {
 	PricePerUnit float64 `json:"price_per_unit"`
 	TotalPrice   float64 `json:"total_price"`
 	SaleTime     int64   `json:"sale_time"`
+}
+
+type expenseItem struct {
+	ID          int     `json:"id"`
+	Description string  `json:"description"`
+	Amount      float64 `json:"amount"`
+	ExpenseDate int64   `json:"expense_date"`
 }
 
 func getTable(id int) (*tableRow, error) {
@@ -421,28 +434,19 @@ func handleStop(w http.ResponseWriter, tableID int) {
 }
 
 func handleHistory(w http.ResponseWriter, r *http.Request) {
-	q := r.URL.Query()
+	startMs, endMs, err := parseRange(r)
+	if err != nil {
+		writeErr(w, 400, "Некорректная дата")
+		return
+	}
+
 	conds := []string{}
 	args := []any{}
-	var startMs, endMs int64
-
-	if from := q.Get("from"); from != "" {
-		condTime, err := time.Parse("2006-01-02", from)
-		if err != nil {
-			writeErr(w, 400, "Некорректная дата from")
-			return
-		}
-		startMs = condTime.UnixMilli()
+	if startMs > 0 {
 		conds = append(conds, "session_start >= ?")
 		args = append(args, startMs)
 	}
-	if to := q.Get("to"); to != "" {
-		condTime, err := time.Parse("2006-01-02", to)
-		if err != nil {
-			writeErr(w, 400, "Некорректная дата to")
-			return
-		}
-		endMs = condTime.Add(24*time.Hour - time.Millisecond).UnixMilli()
+	if endMs > 0 {
 		conds = append(conds, "session_end <= ?")
 		args = append(args, endMs)
 	}
@@ -498,6 +502,25 @@ func handleHistory(w http.ResponseWriter, r *http.Request) {
 			"cash":       cash,
 		},
 	})
+}
+
+func parseRange(r *http.Request) (startMs, endMs int64, err error) {
+	q := r.URL.Query()
+	if from := q.Get("from"); from != "" {
+		condTime, err := time.Parse("2006-01-02", from)
+		if err != nil {
+			return 0, 0, err
+		}
+		startMs = condTime.UnixMilli()
+	}
+	if to := q.Get("to"); to != "" {
+		condTime, err := time.Parse("2006-01-02", to)
+		if err != nil {
+			return 0, 0, err
+		}
+		endMs = condTime.Add(24*time.Hour - time.Millisecond).UnixMilli()
+	}
+	return startMs, endMs, nil
 }
 
 func getHistoryOrders(historyID int) ([]historyOrder, error) {
@@ -574,6 +597,193 @@ func handleDeleteHistory(w http.ResponseWriter, id int) {
 		return
 	}
 	if _, err := db.Exec("DELETE FROM history WHERE id = ?", id); err != nil {
+		writeErr(w, 500, err.Error())
+		return
+	}
+
+	writeJSON(w, 200, map[string]any{"ok": true})
+}
+
+func revenueTotals(startMs, endMs int64) (timeTotal, barTableTotal, paidTotal, directTotal float64, err error) {
+	conds := []string{}
+	args := []any{}
+	if startMs > 0 {
+		conds = append(conds, "session_start >= ?")
+		args = append(args, startMs)
+	}
+	if endMs > 0 {
+		conds = append(conds, "session_end <= ?")
+		args = append(args, endMs)
+	}
+	histQuery := "SELECT COALESCE(SUM(time_cost),0), COALESCE(SUM(bar_total),0), COALESCE(SUM(total_paid),0) FROM history"
+	if len(conds) > 0 {
+		histQuery += " WHERE " + strings.Join(conds, " AND ")
+	}
+	if err = db.QueryRow(histQuery, args...).Scan(&timeTotal, &barTableTotal, &paidTotal); err != nil {
+		return 0, 0, 0, 0, err
+	}
+
+	salesConds := []string{}
+	salesArgs := []any{}
+	if startMs > 0 {
+		salesConds = append(salesConds, "sale_time >= ?")
+		salesArgs = append(salesArgs, startMs)
+	}
+	if endMs > 0 {
+		salesConds = append(salesConds, "sale_time <= ?")
+		salesArgs = append(salesArgs, endMs)
+	}
+	salesQuery := "SELECT COALESCE(SUM(total_price),0) FROM bar_sales"
+	if len(salesConds) > 0 {
+		salesQuery += " WHERE " + strings.Join(salesConds, " AND ")
+	}
+	if err = db.QueryRow(salesQuery, salesArgs...).Scan(&directTotal); err != nil {
+		return 0, 0, 0, 0, err
+	}
+	return timeTotal, barTableTotal, paidTotal, directTotal, nil
+}
+
+func expensesInRange(startMs, endMs int64) ([]expenseItem, float64, error) {
+	conds := []string{}
+	args := []any{}
+	if startMs > 0 {
+		conds = append(conds, "expense_date >= ?")
+		args = append(args, startMs)
+	}
+	if endMs > 0 {
+		conds = append(conds, "expense_date <= ?")
+		args = append(args, endMs)
+	}
+
+	query := "SELECT id, description, amount, expense_date FROM expenses"
+	if len(conds) > 0 {
+		query += " WHERE " + strings.Join(conds, " AND ")
+	}
+	query += " ORDER BY expense_date DESC"
+
+	rows, err := db.Query(query, args...)
+	if err != nil {
+		return nil, 0, err
+	}
+	defer rows.Close()
+
+	items := []expenseItem{}
+	var total float64
+	for rows.Next() {
+		var e expenseItem
+		if err := rows.Scan(&e.ID, &e.Description, &e.Amount, &e.ExpenseDate); err != nil {
+			return nil, 0, err
+		}
+		total += e.Amount
+		items = append(items, e)
+	}
+	return items, total, rows.Err()
+}
+
+func handleAnalytics(w http.ResponseWriter, r *http.Request) {
+	startMs, endMs, err := parseRange(r)
+	if err != nil {
+		writeErr(w, 400, "Некорректная дата")
+		return
+	}
+
+	timeTotal, barTableTotal, paidTotal, directTotal, err := revenueTotals(startMs, endMs)
+	if err != nil {
+		writeErr(w, 500, err.Error())
+		return
+	}
+	expenses, expensesTotal, err := expensesInRange(startMs, endMs)
+	if err != nil {
+		writeErr(w, 500, err.Error())
+		return
+	}
+
+	earned := round2(paidTotal + directTotal)
+	expensesTotal = round2(expensesTotal)
+	writeJSON(w, 200, map[string]any{
+		"earned": map[string]float64{
+			"time":       round2(timeTotal),
+			"bar_tables": round2(barTableTotal),
+			"bar_direct": round2(directTotal),
+			"total":      earned,
+		},
+		"expenses_total": expensesTotal,
+		"profit":         round2(earned - expensesTotal),
+		"expenses":       expenses,
+	})
+}
+
+func handleAddExpense(w http.ResponseWriter, body map[string]any) {
+	dbWrite.Lock()
+	defer dbWrite.Unlock()
+
+	description, _ := body["description"].(string)
+	description = strings.TrimSpace(description)
+	if description == "" {
+		writeErr(w, 400, "Описание обязательно")
+		return
+	}
+	amount := num(body["amount"])
+	if amount < 0 {
+		amount = 0
+	}
+
+	expenseDate := time.Now().UnixMilli()
+	if d, ok := body["date"].(string); ok && d != "" {
+		condTime, err := time.Parse("2006-01-02", d)
+		if err == nil {
+			expenseDate = condTime.UnixMilli()
+		}
+	}
+
+	if _, err := db.Exec(
+		"INSERT INTO expenses (description, amount, expense_date) VALUES (?, ?, ?)",
+		description, amount, expenseDate,
+	); err != nil {
+		writeErr(w, 500, err.Error())
+		return
+	}
+
+	writeJSON(w, 200, map[string]any{"ok": true})
+}
+
+func handleDeleteExpense(w http.ResponseWriter, id int) {
+	dbWrite.Lock()
+	defer dbWrite.Unlock()
+
+	var exists int
+	if err := db.QueryRow("SELECT COUNT(*) FROM expenses WHERE id = ?", id).Scan(&exists); err != nil {
+		writeErr(w, 500, err.Error())
+		return
+	}
+	if exists == 0 {
+		writeErr(w, 404, "Расход не найден")
+		return
+	}
+	if _, err := db.Exec("DELETE FROM expenses WHERE id = ?", id); err != nil {
+		writeErr(w, 500, err.Error())
+		return
+	}
+
+	writeJSON(w, 200, map[string]any{"ok": true})
+}
+
+func handleDeleteBarSale(w http.ResponseWriter, id int) {
+	dbWrite.Lock()
+	defer dbWrite.Unlock()
+
+	var s barSale
+	err := db.QueryRow("SELECT * FROM bar_sales WHERE id = ?", id).Scan(&s.ID, &s.ItemID, &s.ItemName, &s.Quantity, &s.PricePerUnit, &s.TotalPrice, &s.SaleTime)
+	if err != nil {
+		writeErr(w, 404, "Продажа не найдена")
+		return
+	}
+
+	if _, err = db.Exec("UPDATE bar_items SET stock = stock + ? WHERE id = ?", s.Quantity, s.ItemID); err != nil {
+		writeErr(w, 500, err.Error())
+		return
+	}
+	if _, err = db.Exec("DELETE FROM bar_sales WHERE id = ?", id); err != nil {
 		writeErr(w, 500, err.Error())
 		return
 	}
@@ -1067,6 +1277,9 @@ func serveAPI(w http.ResponseWriter, r *http.Request, path, method string) {
 		case "/api/settings":
 			handleGetSettings(w)
 			return
+		case "/api/analytics":
+			handleAnalytics(w, r)
+			return
 		case "/api/bar":
 			handleGetBar(w)
 			return
@@ -1097,6 +1310,10 @@ func serveAPI(w http.ResponseWriter, r *http.Request, path, method string) {
 			handleBarSell(w, body)
 			return
 		}
+		if path == "/api/expenses" {
+			handleAddExpense(w, body)
+			return
+		}
 		if m := matchOrder(path, "/api/tables/", "/orders"); m != 0 {
 			handleAddTableOrder(w, m, body)
 			return
@@ -1117,6 +1334,14 @@ func serveAPI(w http.ResponseWriter, r *http.Request, path, method string) {
 		}
 
 	case "DELETE":
+		if m := matchID(path, "/api/bar/sales/"); m != 0 {
+			handleDeleteBarSale(w, m)
+			return
+		}
+		if m := matchID(path, "/api/expenses/"); m != 0 {
+			handleDeleteExpense(w, m)
+			return
+		}
 		if m := matchID(path, "/api/bar/"); m != 0 {
 			handleDeleteBarItem(w, m)
 			return
